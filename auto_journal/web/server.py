@@ -468,7 +468,8 @@ class JournalHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/overview":
             day = parse_day(self._query(query, "date"))
-            self._api_overview(day)
+            fresh = self._query(query, "fresh") in ("1", "true", "yes")
+            self._api_overview(day, fresh=fresh)
             return
         if path == "/api/trends":
             try:
@@ -733,11 +734,11 @@ class JournalHandler(BaseHTTPRequestHandler):
         }
         self._send_json(data)
 
-    def _api_overview(self, day: str) -> None:
+    def _api_overview(self, day: str, fresh: bool = False) -> None:
         ctx = self.app.ctx
         is_today = day == today_str()
         key = f"overview:{day}:{is_today}"
-        cached = self.app.cache.get(key)
+        cached = None if fresh else self.app.cache.get(key)
         if cached is not None:
             self._send_json(cached)
             return

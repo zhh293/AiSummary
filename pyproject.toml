@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fusheng-journal"
-version = "1.4.0"
+version = "1.4.1"
 description = "浮生手账：零输入的全自动 AI 每日生活手账"
 readme = "README.md"
 requires-python = ">=3.10"

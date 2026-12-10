@@ -337,6 +337,7 @@ const ROUTES = {
 
 let renderSeq = 0;
 let lastRoute = '';
+let liveRefreshBusy = false;
 
 function currentRoute() {
   const raw = (location.hash || '#/today').replace(/^#\/?/, '');
@@ -344,7 +345,7 @@ function currentRoute() {
   return ROUTES[name] ? name : 'today';
 }
 
-async function renderRoute() {
+async function renderRoute(options = {}) {
   const route = currentRoute();
   const changed = route !== lastRoute;
   lastRoute = route;
@@ -356,12 +357,42 @@ async function renderRoute() {
   if (changed) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   view.innerHTML = skeleton();
   try {
-    await ROUTES[route](seq);
+    await ROUTES[route](seq, options);
   } catch (err) {
     if (seq !== renderSeq) return;
     view.innerHTML = `<div class="empty"><div class="glyph">…</div><h3>这一页暂时没有打开</h3><p>${esc(err.message)}</p><button class="btn ghost small" type="button" data-retry>再试一次</button></div>`;
     const retry = $('[data-retry]', view);
-    if (retry) retry.addEventListener('click', renderRoute);
+    if (retry) retry.addEventListener('click', () => renderRoute());
+  }
+}
+
+async function refreshTodayLive() {
+  if (liveRefreshBusy || state.route !== 'today') return;
+  if (document.visibilityState !== 'visible') return;
+  if (!modalRoot.hidden) return;
+
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+  const selection = window.getSelection();
+  if (selection && selection.toString().trim()) return;
+  if ($$('audio', view).some((audio) => !audio.paused && !audio.ended)) return;
+
+  liveRefreshBusy = true;
+  const seq = renderSeq;
+  const y = window.scrollY;
+  try {
+    await ROUTES.today(seq, { fresh: true });
+    if (seq !== renderSeq || state.route !== 'today') return;
+    window.scrollTo({ top: y, behavior: 'instant' in window ? 'instant' : 'auto' });
+    const chip = $('#liveChip');
+    if (chip) {
+      const now = new Date();
+      chip.title = `最近自动更新 ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} · 数据只保存在这台电脑上`;
+    }
+  } catch (_) {
+    /* 自动刷新失败时保留当前页面，不打断阅读 */
+  } finally {
+    liveRefreshBusy = false;
   }
 }
 
@@ -400,11 +431,18 @@ function initChrome() {
   updateTopbar();
   setInterval(updateTopbar, 60000);
   setInterval(loadStatus, 60000);
+  setInterval(refreshTodayLive, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshTodayLive();
+  });
   $('#themeBtn').addEventListener('click', () => {
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
-  $('#refreshBtn').addEventListener('click', renderRoute);
-  window.addEventListener('hashchange', renderRoute);
+  $('#refreshBtn').addEventListener('click', () => {
+    loadStatus();
+    renderRoute({ fresh: true });
+  });
+  window.addEventListener('hashchange', () => renderRoute());
   document.addEventListener('error', (event) => {
     const img = event.target;
     if (img && img.tagName === 'IMG' && img.dataset.imgFallback === 'remove') img.remove();
@@ -599,8 +637,8 @@ function liveOpening(stats, nickname) {
   return pieces.join('，') + '。';
 }
 
-async function renderToday(seq) {
-  const data = await api('/api/overview');
+async function renderToday(seq, options = {}) {
+  const data = await api(`/api/overview${options.fresh ? '?fresh=1' : ''}`);
   if (seq !== renderSeq) return;
   state.today = data;
   const stats = data.stats || {};
@@ -675,7 +713,7 @@ async function renderToday(seq) {
           ${tagHtml}
         </div>
         <div class="hero-actions">${journalActions}</div>
-        <div class="hero-footnote">${hasJournal ? '手账已存进本地文件夹 · ' + (journal.extra && journal.extra.source === 'llm' ? '大模型叙事' : '离线叙事') : '零输入 · 后台悄悄收集 · 不上传云端'}</div>
+        <div class="hero-footnote">${hasJournal ? '手账已存进本地文件夹 · ' + (journal.extra && journal.extra.source === 'llm' ? '大模型叙事' : '离线叙事') : '零输入 · 后台悄悄收集 · 不上传云端'} · 页面每 20 秒自动更新</div>
       </div>
     </section>
 
@@ -794,7 +832,7 @@ async function startJournal(day, force) {
         }
         updateToast(tip, result.status === 'exists' ? '这一天已经有手账了。' : '手账写好了，翻开来看看。', 'ok');
         setTimeout(() => dismissToast(tip), 2200);
-        if (state.route === 'today') renderRoute();
+        if (state.route === 'today') renderRoute({ fresh: true });
       },
       onError: (job) => {
         updateToast(tip, job.error || '生成失败了，请看看日志。', 'error');

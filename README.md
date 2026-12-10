@@ -13,7 +13,7 @@
             → 本地 PNG / WAV → Markdown 手账 → Web 展示 → 夜间推送
 ```
 
-![Version](https://img.shields.io/badge/version-1.4.0-c65f43)
+![Version](https://img.shields.io/badge/version-1.4.1-c65f43)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4)
 ![Local First](https://img.shields.io/badge/local--first-yes-4c8c6a)
@@ -209,6 +209,8 @@ python -m auto_journal run
 - **捡到的话**：复制过的长句。
 - **此刻**：天气、情绪估算、首次 / 最后活跃、连续记录天数。
 - **今日旋律**：开启后，会出现一段由当天情绪写谱、在本地合成的环境音，可直接播放。
+
+今日页每 20 秒自动刷新一次；手动点右上角刷新会绕过服务端缓存。页面在后台标签、阅读弹层打开、有音频播放或正在选中文字时会暂停自动刷新，避免打断你。
 
 「重写今天」会重新跑完整流水线；「朗读手账」使用 Windows SAPI 语音。
 
@@ -544,7 +546,7 @@ SQLite 表：`activity_minutes`、`window_sessions`、`music_plays`、`screensho
 - **原子写入**：手账与配置先写临时文件再 `os.replace`，避免半截文件。
 - **任务队列**：AI / 生图 / Agent 等长任务进单线程后台队列，Web 请求只返回 `job_id`，前端轮询状态。
 - **Agent 预算**：工具白名单 + 最大步数 + 上下文字符预算 + 每次工具结果截断，避免一次任务无限膨胀。
-- **缓存**：概览 15 秒、洞察 60 秒、搜索 30 秒、热力图 120 秒；生成后主动失效。
+- **缓存**：概览 15 秒、洞察 60 秒、搜索 30 秒、热力图 120 秒；生成后主动失效；今日页自动 / 手动刷新会带 `fresh=1` 绕过概览缓存。
 - **静态资源**：ETag + 304；API JSON 在大于 1KB 时 gzip。
 - **前端无构建**：原生 JS、哈希路由、手写 SVG 图表、CSS 变量明暗主题；不依赖 CDN，断网可用。
 - **降级路径**：没有网 → 天气缺失、生图回退；没有模型 → 离线叙事与离线旋律；创作谱不合法 → 程序化封面；非 Windows → 窗口标题解析音乐；Windows 缺少 `winsdk` → `run` / `collect` 启动前明确报错；没有截图 → 空状态。

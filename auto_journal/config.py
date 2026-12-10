@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 APP_NAME = "浮生手账"
 
 DEFAULT_CONFIG: dict[str, Any] = {

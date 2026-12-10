@@ -78,6 +78,7 @@
 - [x] T79g 可切换后端：`agent.backend = builtin | claude-code`，Claude Code CLI 受限工具、预算、JSON 结果解析与 `agent_runs` 审计（`agent/backends.py`）
 - [x] T79h 生成后推送：每日手账成功写入后发送 Windows Toast，可在设置关闭（`scheduler.py`）
 - [x] T79i 启动依赖：Windows 下 `winsdk` 必装，`start.bat` 缺失时自动安装，`run` / `collect` 启动预检，`doctor` 缺依赖时返回失败码
+- [x] T79j 今日页自动刷新：20 秒轮询概览接口，`fresh=1` 绕过缓存；后台标签、弹层、音频播放或选字时暂停，并保留滚动位置
 
 ## M7 交付
 

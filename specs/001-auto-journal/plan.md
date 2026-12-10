@@ -198,7 +198,7 @@ cover: "covers/2026-12-09.png"
 | Method | Path | 说明 |
 |--------|------|------|
 | GET | `/api/status` | 心跳、版本、配置公开字段、数据库统计 |
-| GET | `/api/overview?date=` | 今日聚合 + 手账 + 天气 + 胶囊 |
+| GET | `/api/overview?date=&fresh=` | 今日聚合 + 手账 + 天气 + 胶囊；`fresh=1` 绕过缓存 |
 | GET | `/api/trends?days=30` | 趋势序列 |
 | GET | `/api/heatmap?year=` | 年热力图 |
 | GET | `/api/journals?month=` | 手账列表 |
@@ -235,7 +235,7 @@ cover: "covers/2026-12-09.png"
 ### 7.2 信息架构
 
 ```
-今日 Today     hero / 数据胶囊 / 活跃曲线 / 类别与应用 / 音乐 / 截图 / 好句 / 专注时间线
+今日 Today     hero / 数据胶囊 / 活跃曲线 / 类别与应用 / 音乐 / 截图 / 好句 / 专注时间线 / 20s 自动刷新
 手账 Journal   年热力图 / 月份筛选 / 卡片流 / 阅读弹层 / 搜索
 报告 Reports   月报·周报·年报 / 分享卡 / 生成
 洞察 Insights  趋势 / 星期规律 / 天气相关 / 纪录 / 关键词云 / 战歌榜
@@ -256,7 +256,7 @@ cover: "covers/2026-12-09.png"
 
 1. **采集**：事件驱动剪贴板（序列号），目录扫描仅 `scandir` 元数据；空闲时窗口轮询自动降频；SQLite 批量 upsert。
 2. **存储**：WAL、`synchronous=NORMAL`、`cache_size=-8000`、索引覆盖查询；日志滚动（5MB × 3）。
-3. **统计**：日聚合一次 SQL + Python 合并；月聚合用 `GROUP BY day`；概览 TTL 缓存 30s；趋势接口只查必要列。
+3. **统计**：日聚合一次 SQL + Python 合并；月聚合用 `GROUP BY day`；概览 TTL 缓存 15s（`fresh=1` 可绕过）；趋势接口只查必要列。
 4. **网络**：连接超时/读超时分离，指数退避 3 次；LLM 与生图不持锁；图片下载后校验 magic。
 5. **Web**：静态资源 `Cache-Control: max-age=86400`、ETag；JSON gzip > 1KB；媒体流式分块；首屏只请求 status + overview。
 6. **文件**：手账/报告临时文件 + `os.replace`；封面按日期缓存，重复生成复用。
