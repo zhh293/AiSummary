@@ -125,7 +125,7 @@ agent_runs(id PK, session_id, task, mode, status, steps, answer, detail, created
 | 前台窗口 | `GetForegroundWindow` + `QueryFullProcessImageNameW` | 4s | 黑名单应用/标题直接丢弃，仅保留最近 1 条标题样本 |
 | 活跃/空闲 | `GetLastInputInfo` | 5s | 只记时长 |
 | 打字 | `WH_KEYBOARD_LL` 计数（默认开启，可关） | 事件 | 只加 1，不存键值；不判断内容 |
-| 音乐 | 播放器窗口标题解析（可选 winsdk） | 15s | 只存歌名/歌手 |
+| 音乐 | 系统媒体会话（winsdk 必装，含浏览器 B 站 / 网易云等）；失败回退窗口标题 | 15s | 只存歌名/歌手 |
 | 截图 | 目录增量扫描 | 30s | 只存路径/大小，不复制 |
 | 剪贴板 | `GetClipboardSequenceNumber` + CF_UNICODETEXT | 2s | 长度过滤、URL/敏感词过滤、哈希去重 |
 | 天气 | Open-Meteo | 每日 | 仅经纬度 |
@@ -138,7 +138,7 @@ agent_runs(id PK, session_id, task, mode, status, steps, answer, detail, created
 | 生图 | 创作代理画面谱 → 本地 PNG；无模型/谱非法 → 程序化 PNG（始终可用） |
 | 环境音 | 创作代理音乐谱 → 本地 WAV；无模型 → 确定性离线谱 |
 | 天气 | 跳过天气字段，文案不引用天气 |
-| winsdk | 窗口标题解析 |
+| winsdk | Windows `run` / `collect` 启动前明确报错；非 Windows 回退窗口标题解析 |
 | requests | urllib |
 | PowerShell | 朗读/通知静默失败，不影响生成 |
 | 键盘钩子 | 打字分钟以活跃分钟近似，并标注 |

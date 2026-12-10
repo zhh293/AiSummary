@@ -1,4 +1,4 @@
-"""音乐采集器：优先系统媒体会话（可选 winsdk），否则解析播放器 / 浏览器标题。"""
+"""音乐采集器：Windows 优先读取系统媒体会话（winsdk 必装），否则解析播放器 / 浏览器标题。"""
 from __future__ import annotations
 
 import asyncio
@@ -108,6 +108,82 @@ def _strip_service(text: str) -> str:
     return t.strip(" -–—|•·")
 
 
+_BILIBILI_SUFFIXES = (
+    "_哔哩哔哩_bilibili",
+    "-哔哩哔哩-bilibili",
+    "_bilibili",
+    "-bilibili",
+    " 哔哩哔哩",
+    "_哔哩哔哩",
+)
+
+
+def _clean_media_title(text: str) -> str:
+    """去掉 B 站等网页播放器附加在媒体标题后面的站点后缀。"""
+    t = clean_title(text)
+    changed = True
+    while changed and t:
+        changed = False
+        low = t.lower()
+        for suffix in _BILIBILI_SUFFIXES:
+            if low.endswith(suffix.lower()):
+                t = t[: -len(suffix)].strip(" -_|·")
+                changed = True
+                break
+    return t
+
+
+_BRACKET_PREFIX = re.compile(r"^\s*(?:[\[【(（][^\]】)）]{0,30}[\]】)）]\s*)+")
+_QUALITY_WORDS = (
+    "4K",
+    "8K",
+    "1080P",
+    "720P",
+    "60帧",
+    "超高清",
+    "超清",
+    "高清",
+    "蓝光",
+    "修复版",
+    "修复",
+    "完整版",
+    "官方",
+    "MV",
+    "Live",
+    "现场",
+    "演唱会",
+    "无损",
+    "HiRes",
+    "HD",
+    "中字",
+    "字幕",
+)
+
+
+def _strip_quality(text: str) -> str:
+    t = _BRACKET_PREFIX.sub("", text or "")
+    for word in _QUALITY_WORDS:
+        t = re.sub(re.escape(word), " ", t, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", t).strip(" -_|·")
+
+
+def parse_media_title(title: str) -> tuple[str, str] | None:
+    """从视频标题里尽量提取《歌名》和前面的演唱者。
+
+    只做高置信度的《》提取；提取不到就返回 None，保留完整标题，
+    避免把“歌手 - 歌名”和“歌名 - 歌手”猜反。
+    """
+    t = _clean_media_title(title)
+    match = re.search(r"《([^》]{1,80})》", t)
+    if not match:
+        return None
+    song = match.group(1).strip(" \t\"“”'‘’")
+    if not song:
+        return None
+    artist = _strip_quality(t[: match.start()])
+    return song[:160], artist[:100]
+
+
 def parse_music_title(title: str) -> tuple[str, str] | None:
     """返回 (song, artist)。无法确定时返回 None。"""
     t = _strip_service(title or "")
@@ -157,6 +233,9 @@ async def _winsdk_probe_async() -> dict | None:
     props = await session.try_get_media_properties_async()
     if props is None or not (props.title or "").strip():
         return None
+    title = _clean_media_title(props.title or "")
+    if not title:
+        return None
     source = ""
     try:
         source = str(session.source_app_user_model_id or "")
@@ -167,12 +246,18 @@ async def _winsdk_probe_async() -> dict | None:
     if source:
         exe = os.path.basename(source.replace("!", "\\"))
         app = friendly_name(exe, exe)
+    artist = clean_title(getattr(props, "artist", "") or "")[:100]
+    song = title[:160]
+    if not artist:
+        guessed = parse_media_title(title)
+        if guessed:
+            song, artist = guessed
     return {
         "app": app,
         "exe": exe,
-        "title": clean_title(props.title or ""),
-        "song": clean_title(props.title or "")[:160],
-        "artist": clean_title(getattr(props, "artist", "") or "")[:100],
+        "title": title,
+        "song": song,
+        "artist": artist,
         "source": "winsdk",
     }
 

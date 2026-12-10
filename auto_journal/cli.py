@@ -65,6 +65,34 @@ def _ensure_dirs(ctx: AppContext) -> None:
         path.mkdir(parents=True, exist_ok=True)
 
 
+def _winsdk_available() -> bool:
+    """Windows 上是否具备系统媒体会话能力。
+
+    winsdk 是 Windows 的必需依赖；其他平台窗口采集本就会降级，
+    不强制安装。
+    """
+    if sys.platform != "win32":
+        return True
+    try:
+        import winsdk.windows.media.control  # noqa: F401
+
+        return True
+    except Exception:
+        return False
+
+
+def _require_winsdk() -> bool:
+    if _winsdk_available():
+        return True
+    _warn("缺少 Windows 必需依赖 winsdk（系统媒体会话）。")
+    print("  音乐采集依靠它读取播放器 / 浏览器里的歌曲信息，")
+    print("  Edge、Chrome 里的 B 站、网易云、Spotify 等都走这条通道。")
+    print()
+    print("  安装：python -m pip install -r requirements.txt")
+    print("  或直接双击 start.bat，会自动检查并安装。")
+    return False
+
+
 def _geocode(city: str) -> tuple[float, float] | None:
     city = (city or "").strip()
     if not city:
@@ -148,6 +176,13 @@ def cmd_run(args) -> int:
     _print_header(f"{APP_NAME} · 常驻模式")
     _info(f"数据目录：{ctx.config.data_dir}")
     _info(f"大模型：{ctx.config.get('ai.provider', 'offline')} · {'已就绪' if ctx.config.llm_ready() else '离线叙事'}")
+    if not _require_winsdk():
+        ctx.shutdown()
+        return 1
+    if sys.platform == "win32":
+        _ok("系统媒体会话：winsdk 已就绪")
+    else:
+        _info("非 Windows：系统媒体会话不可用，音乐采集降级")
     if not args.no_collect:
         manager = CollectorManager(ctx)
         manager.start()
@@ -204,8 +239,11 @@ def cmd_web(args) -> int:
 def cmd_collect(args) -> int:
     ctx = _build_ctx(args)
     _ensure_dirs(ctx)
-    manager = CollectorManager(ctx)
     _print_header(f"{APP_NAME} · 只采集")
+    if not _require_winsdk():
+        ctx.shutdown()
+        return 1
+    manager = CollectorManager(ctx)
     manager.start()
     minutes = max(0.0, float(args.minutes or 0))
     deadline = time.time() + minutes * 60 if minutes else None
@@ -524,6 +562,7 @@ def cmd_prune(args) -> int:
 def cmd_doctor(args) -> int:
     ctx = _build_ctx(args)
     cfg = ctx.config
+    missing_required = False
     _print_header(f"{APP_NAME} {APP_VERSION} · 本机体检")
     _ok(f"Python {sys.version.split()[0]} · {sys.platform}")
     _ok(f"程序目录：{ctx.root}")
@@ -540,9 +579,16 @@ def cmd_doctor(args) -> int:
     else:
         _warn("还没有手账，先运行 journal 或 run。")
     print()
+    if sys.platform == "win32":
+        if _winsdk_available():
+            _ok("winsdk: 已安装 · Windows 必需（系统媒体会话）")
+        else:
+            _warn("winsdk: 未安装 · Windows 必需，运行 start.bat 或 pip install -r requirements.txt")
+            missing_required = True
+    else:
+        _info("winsdk: 非 Windows 平台不需要")
     optional = {
         "requests": "更稳的 HTTP 客户端（可选）",
-        "winsdk": "系统媒体会话（可选）",
         "PIL": "图片处理（可选）",
         "psutil": "进程信息（可选）",
     }
@@ -592,7 +638,7 @@ def cmd_doctor(args) -> int:
     print()
     _info("隐私：窗口标题只在本机使用；剪贴板会过滤密码、链接、手机号等敏感内容。")
     ctx.shutdown()
-    return 0
+    return 1 if missing_required else 0
 
 
 def cmd_version(args) -> int:

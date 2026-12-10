@@ -16,7 +16,7 @@
 
 - [x] T10 活跃/空闲采集器（分钟聚合、键盘计数）
 - [x] T11 前台窗口会话采集器（跨午夜切分、隐私过滤）
-- [x] T12 音乐采集器（播放器标题解析 + winsdk 可选）
+- [x] T12 音乐采集器（系统媒体会话 winsdk 必装 + 播放器标题回退）
 - [x] T13 截图扫描采集器（多目录、去重）
 - [x] T14 剪贴板好句采集器（序列号、长度/敏感词过滤、哈希）
 - [x] T15 天气采集器（Open-Meteo、中文映射、缓存）
@@ -77,6 +77,7 @@
 - [x] T79f 夜间自主手账：`agent.autonomous_daily` 让调度器在每日生成时间调用 `daily_ritual`，成功写 job_runs，失败当次回退固定流水线（`scheduler.py`）
 - [x] T79g 可切换后端：`agent.backend = builtin | claude-code`，Claude Code CLI 受限工具、预算、JSON 结果解析与 `agent_runs` 审计（`agent/backends.py`）
 - [x] T79h 生成后推送：每日手账成功写入后发送 Windows Toast，可在设置关闭（`scheduler.py`）
+- [x] T79i 启动依赖：Windows 下 `winsdk` 必装，`start.bat` 缺失时自动安装，`run` / `collect` 启动预检，`doctor` 缺依赖时返回失败码
 
 ## M7 交付
 

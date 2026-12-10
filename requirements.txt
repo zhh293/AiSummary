@@ -1,9 +1,13 @@
-# 浮生手账核心运行时零必需第三方依赖，只使用 Python 标准库与 ctypes。
-# Python 3.10+ 即可运行；在 Windows 上获得完整体验。
+# 浮生手账运行依赖。
 #
-# 以下均为可选增强，需要时再安装：
+# Windows 10/11 必须安装 winsdk：它负责读取系统媒体会话，
+# 浏览器（Edge / Chrome）里的 B 站、网易云、Spotify 等播放信息
+# 都依赖它。没有它，启动 run / collect 会明确报错。
 #
-#   pip install requests       # 更稳定的 HTTP 请求（天气 / 大模型 / 生图）
-#   pip install winsdk         # 读取系统媒体会话，音乐识别更准
+# 安装：
+#   python -m pip install -r requirements.txt
 #
-# 生图默认使用内置的程序化插画，无需 Pillow。
+# 双击 start.bat 时也会自动检查并安装。
+# 其余能力仍使用 Python 标准库与 ctypes；生图默认使用内置程序化插画。
+
+winsdk>=1.0.0b10; platform_system == "Windows"

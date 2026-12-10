@@ -145,7 +145,7 @@
 | 层 | 选型 |
 | --- | --- |
 | 语言 | Python 3.10+ |
-| Windows 采集 | `ctypes` 调 Win32 API |
+| Windows 采集 | `ctypes` 调 Win32 API；`winsdk` 读系统媒体会话（必需） |
 | 存储 | SQLite（WAL + 线程本地连接） |
 | HTTP 客户端 | 标准库 `urllib`，可选 `requests` |
 | 文本模型 | OpenAI 兼容 / Anthropic `/v1/messages` |
@@ -163,16 +163,20 @@
 
 - Windows 10 / 11（窗口、键盘计数、系统媒体、Toast 等能力在 Windows 上最完整）
 - Python 3.10+（自带 `sqlite3`、`ctypes`、`http.server` 即可）
-- **零必需第三方依赖**
+- **Windows 必需依赖：`winsdk`**，用于读取系统媒体会话（约 40 MB 磁盘 / 30 MB 内存）
+- 其余能力仍使用标准库与 `ctypes`；`start.bat` 首次启动会自动安装 `winsdk`
 
 ### 启动
 
-双击 `start.bat`，或在项目目录执行：
+双击 `start.bat`（首次会自动安装 `winsdk`），或在项目目录执行：
 
 ```bash
+python -m pip install -r requirements.txt
 python -m auto_journal init --nickname 小林 --city 杭州
 python -m auto_journal run
 ```
+
+`winsdk` 是 Windows 下的必需依赖：它让采集器直接读取系统媒体会话，Edge / Chrome 里的 B 站、网易云、Spotify 等歌曲都能被识别。缺少它时，`run` 与 `collect` 会在启动前明确提示安装。
 
 浏览器会自动打开 `http://127.0.0.1:8765/`。第一次可以先点「生成今天的手账」，看看它怎么把零散数据写成一篇文字。
 
@@ -180,10 +184,11 @@ python -m auto_journal run
 
 ### 第一次运行会发生什么
 
-1. 生成 `config.json`（如果不存在）。
-2. 创建 `data/` 与 `journal/` 目录、SQLite 数据库。
-3. 启动 5 个采集线程、1 个调度线程、1 个后台任务线程和本地 Web 服务。
-4. 每 30 秒把采集结果批量写入 SQLite；窗口、音乐会话按分钟聚合。
+1. 检查 `winsdk`；`start.bat` 会在缺失时自动安装。
+2. 生成 `config.json`（如果不存在）。
+3. 创建 `data/` 与 `journal/` 目录、SQLite 数据库。
+4. 启动 5 个采集线程、1 个调度线程、1 个后台任务线程和本地 Web 服务。
+5. 每 30 秒把采集结果批量写入 SQLite；窗口、音乐会话按分钟聚合。
 
 > 截图采集只会扫描你配置的截图目录（默认是系统「图片 / 屏幕截图」），不会主动截屏。
 
@@ -248,7 +253,7 @@ python -m auto_journal run
 
 ## 本地代理
 
-这一版把「固定流水线」升级成了一个内置的轻量 Agent Runtime。它不是把 LangChain / AutoGen 整个搬进来，而是借鉴通用的 ReAct + tool calling 模式，自己实现上下文、工具、记忆、权限与审计，保持零必需依赖、数据不出本机。
+这一版把「固定流水线」升级成了一个内置的轻量 Agent Runtime。它不是把 LangChain / AutoGen 整个搬进来，而是借鉴通用的 ReAct + tool calling 模式，自己实现上下文、工具、记忆、权限与审计，代理层不引入额外依赖，数据不出本机。
 
 ```text
 用户任务
@@ -293,7 +298,7 @@ python -m auto_journal run
 
 | 后端 | 适合 | 依赖 |
 | --- | --- | --- |
-| `builtin` | 默认、离线、零依赖；工具白名单只碰本项目数据 | 无 |
+| `builtin` | 默认、离线；代理层零额外依赖，工具白名单只碰本项目数据 | 无 |
 | `claude-code` | 想用成熟 harness 自主规划、读写项目、运行本地命令 | 本机已安装并登录 Claude Code |
 
 在「设置 → 本地代理 → 运行后端」切换，或直接改 `agent.backend`。Claude Code 后端的行为：
@@ -346,7 +351,7 @@ python -m auto_journal agent "把刚才那篇手账的语气再写温柔一点" 
 
 ### 为什么不直接复制开源框架
 
-- **依赖与打包**：LangChain / LangGraph / AutoGen 会引入大量依赖，和当前「零必需依赖、Windows 双击即用」冲突。
+- **依赖与打包**：LangChain / LangGraph / AutoGen 会引入大量依赖，和当前「极少必需依赖、Windows 双击即用」冲突。
 - **权限边界**：这些框架的工具执行通常默认信任模型，本项目需要把写入、媒体生成、记忆全部收口到白名单。
 - **隐私**：会话、记忆、工具轨迹必须留在本机 SQLite，不希望引入云端 tracing。
 - **可控性**：内置 runtime 只有几百行，出问题容易审计；未来可以加 `AgentBackend` 适配器接 LangGraph / Pydantic AI，而不改变工具与权限层。
@@ -467,7 +472,7 @@ python -m auto_journal doctor
 
 `run` 是常驻模式，同一时间只允许一个实例：重复启动会提示「已经有一个浮生手账在运行」，不会重复采集或占用端口。
 
-`doctor` 会检查 Python、配置、数据库、采集器状态、可选依赖、截图目录、端口占用与大模型 / 创作方式就绪情况。
+`doctor` 会检查 Python、配置、数据库、采集器状态、必需依赖 `winsdk`、可选依赖、截图目录、端口占用与大模型 / 创作方式就绪情况。
 
 ---
 
@@ -533,7 +538,7 @@ SQLite 表：`activity_minutes`、`window_sessions`、`music_plays`、`screensho
 
 ## 性能与工程实现
 
-- **零必需依赖**：`ctypes` 调 Win32 API；HTTP 用 `urllib`，有 `requests` 时自动使用；PNG 编码器手写；Web 用 `ThreadingHTTPServer`。
+- **极少必需依赖**：Windows 下仅 `winsdk`（系统媒体会话）；其余用 `ctypes` 调 Win32 API，HTTP 用 `urllib`（有 `requests` 时自动使用），PNG 编码器手写，Web 用 `ThreadingHTTPServer`。
 - **低占用**：采集线程 5 个，轮询间隔 2–30 秒；活动数据先在内存里累积，每 30 秒批量写库。
 - **SQLite WAL + NORMAL**：读写并发友好，线程本地连接，`busy_timeout`，为常用查询建索引。
 - **原子写入**：手账与配置先写临时文件再 `os.replace`，避免半截文件。
@@ -542,7 +547,7 @@ SQLite 表：`activity_minutes`、`window_sessions`、`music_plays`、`screensho
 - **缓存**：概览 15 秒、洞察 60 秒、搜索 30 秒、热力图 120 秒；生成后主动失效。
 - **静态资源**：ETag + 304；API JSON 在大于 1KB 时 gzip。
 - **前端无构建**：原生 JS、哈希路由、手写 SVG 图表、CSS 变量明暗主题；不依赖 CDN，断网可用。
-- **降级路径**：没有网 → 天气缺失、生图回退；没有模型 → 离线叙事与离线旋律；创作谱不合法 → 程序化封面；没有 `winsdk` → 窗口标题解析音乐；没有截图 → 空状态。
+- **降级路径**：没有网 → 天气缺失、生图回退；没有模型 → 离线叙事与离线旋律；创作谱不合法 → 程序化封面；非 Windows → 窗口标题解析音乐；Windows 缺少 `winsdk` → `run` / `collect` 启动前明确报错；没有截图 → 空状态。
 - **跨午夜安全**：会话写入时按日期拆分。
 - **调度幂等**：文件存在与 `job_runs` 双重判断；手账 / 报告被删掉后会自动补回，启动补齐最近 3 天，失败按间隔重试。
 
@@ -587,7 +592,7 @@ SQLite 表：`activity_minutes`、`window_sessions`、`music_plays`、`screensho
 A：如果没有采集到活跃数据，默认跳过。可以点「生成今天的手账」强制写一篇留白手账，或先确认程序处于运行状态。
 
 **Q：音乐识别不到？**
-A：优先使用系统媒体会话（可选安装 `winsdk`）；否则从播放器窗口标题解析。浏览器播放时，标题需包含 `-`、`|`、`·` 等常见分隔符。也可以把播放器窗口保持在任务栏。
+A：Windows 下 `winsdk` 已改为必装依赖，`start.bat` 首次启动会自动安装。它优先读取系统媒体会话，Edge / Chrome 里的 B 站、网易云、Spotify 等都能识别。B 站标题会优先提取《歌名》，提取不到时保留完整标题。只有非 Windows 或系统媒体会话不可用时，才回退到播放器窗口标题解析。
 
 **Q：封面和旋律是怎么来的？**
 A：默认 `image.provider = "agent"`。如果配置了文本大模型，它会写一份 JSON 画面谱，本机渲染 PNG；如果没配模型，就直接用程序化风景。旋律同理：模型写音符 / 和弦谱，本机合成 WAV。两边都不调用生图或音乐 API。

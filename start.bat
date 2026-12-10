@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
+set "PYTHONIOENCODING=utf-8"
 cd /d "%~dp0"
 
 set "PY=python"
@@ -14,6 +15,24 @@ if errorlevel 1 (
   echo.
   pause
   exit /b 1
+)
+
+"%PY%" -c "import winsdk.windows.media.control" >nul 2>nul
+if errorlevel 1 (
+  echo.
+  echo   首次启动需要安装系统媒体会话依赖 winsdk。
+  echo   它负责读取播放器 / 浏览器里的歌曲信息，Windows 下为必需依赖。
+  echo   正在安装，请稍候...
+  echo.
+  "%PY%" -m pip install --disable-pip-version-check -r "%~dp0requirements.txt"
+  if errorlevel 1 (
+    echo.
+    echo   winsdk 安装失败。请检查网络后手动运行：
+    echo   "%PY%" -m pip install -r "%~dp0requirements.txt"
+    echo.
+    pause
+    exit /b 1
+  )
 )
 
 echo.
